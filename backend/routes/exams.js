@@ -52,7 +52,19 @@ seedPresets();
 router.get('/', protect, async (req, res) => {
   try {
     const presets = await Exam.find({ isPreset: true }).sort({ subject: 1 });
-    const custom = await Exam.find({ createdBy: req.user._id, isCustom: true }).sort({ createdAt: -1 });
+
+    let custom;
+    if (req.user.role === 'Teacher') {
+      // Teachers see only their own custom exams
+      custom = await Exam.find({ createdBy: req.user._id, isCustom: true }).sort({ createdAt: -1 });
+    } else {
+      // Students see all generated/published custom exams from any teacher
+      custom = await Exam.find({
+        isCustom: true,
+        status: { $in: ['generated', 'published'] }
+      }).sort({ createdAt: -1 });
+    }
+
     res.json({ success: true, exams: [...presets, ...custom] });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
